@@ -1,0 +1,6 @@
+<h1> * title spot * </h1>
+<form method="POST" action="/_compute">
+    {{ form.csrf_token }}
+    {{ form.command.label }} {{ form.command(size=20) }}
+    <input type="submit" value="Press me">
+</form>

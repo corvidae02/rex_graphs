@@ -1,0 +1,63 @@
+services:
+  # frontend, Flask server
+  web:
+    build: ./flask_app
+    command: python -u app.py
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./flask_app:/app
+    environment:
+      - MONGO_URI=mongodb://mongo_db:27017/my_database
+      - SAGE_URL=http://sage_engine:8080/compute
+    depends_on:
+      - mongo_db
+      - sage_engine
+    networks:
+      - app_network
+
+  # Database (MongoDB)
+  mongo_db:
+    image: mongo:latest
+    # This line reduces noise in logs
+    command: ["mongod", "--quiet", "--logpath", "/data/db/mongod.log"]
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - app_network
+
+  # Compute Engine (SageMath)
+  sage_engine:
+    image: sagemath/sagemath:latest
+    # This line fixes the "no matching manifest" error on Apple Silicon
+    platform: linux/amd64 
+    hostname: sage_engine
+    # We mount the worker script and run it using Sage's internal Python
+    working_dir: /worker
+    volumes:
+      - ./sage_worker:/worker
+    # Update Sage's pip installation and install flask 
+    # for the API. The 'echo' shell command fixes an issue where
+    # the first shell command only ran the first word
+    # (ie, 'pip install --upgrade pip' would only run 
+    # 'pip'). I have no clue why this is happening
+    command: >
+      sh -c "echo  &&
+      pip install --upgrade pip && 
+      pip install flask && 
+      sage -python3 -u sage_api.py"
+    ports: 
+      - 5001:8080
+    #expose: 
+    #  - "8080"
+    networks:
+      - app_network
+
+volumes:
+  mongo_data:
+
+networks:
+  app_network:
+    driver: bridge
