@@ -1,2 +1,113 @@
-<h> Main page </h>
-<p> wowweee very cool </p>
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<html> <head>
+<title>Visualizer for the Graph &Gamma<sub><i>n</i></sub> </title>
+
+  <!-- 'viewport' is used by bootstrap to respond to device size -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <!-- Javascript:  JQuery from a content distribution network (CDN) -->
+  <script
+     src="https://ajax.googleapis.com/ajax/libs/jquery/1.11.3/jquery.min.js">
+  </script>
+
+  <!-- Bootstrap includes javascript and css  (must follow jquery) -->
+  <link rel="stylesheet"
+   href="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.5/css/bootstrap.min.css">
+   <script
+    src="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.5/js/bootstrap.min.js">
+   </script>
+
+</head>
+
+   <!-- Our own style sheet -->
+   <link rel="stylesheet" href="/static/css/main_page.css" />
+
+<body>
+<!-- bootstrap requires a 'container' div around content -->
+<div class="container">
+
+<h1> Reduced expression graph &Gamma;<sub>n</sub> for element of <i>S<sub>n</sub></i> </h1>
+  <p> This program identifies all coset reduced expressions for the longest
+    element of the symmetric group of order <i>n</i>.
+  </p>
+
+  <!--
+  -- If there are any warnings or other messages from a prior
+  -- request to the server, 
+  -- they appear above the rest of the content, just until the next 
+  -- action.  (This is only on request/response transactions that
+  -- result in regenerating the page, not on every xmlhttp request.) 
+  -->
+
+{% with messages = get_flashed_messages() %}
+  {% if messages %}
+    <ul class=flashes>
+    {% for message in messages %}
+      <li>{{ message }}</li>
+    {% endfor %}
+    </ul>
+  {% endif %}
+{% endwith %}
+
+<!-- Design on bootstrap grid -->
+
+<form method="POST", id="select_n", action="/_compute_rexes">
+    {{ form.hidden_tag() }}
+
+    <label>{{ form.n_value.label }}</label>
+    
+    <!-- Disable the field with the value -1 -->
+    <select name="{{ form.n_value.name }}" id="{{ form.n_value.id }}">
+        {% for value, label in form.n_value.choices %}
+            <option value="{{ value }}" 
+                    {% if value == -1 %}disabled{% endif %}
+                    {% if value == form.n_value.data %}selected{% endif %}>
+                {{ label }}
+            </option>
+        {% endfor %}
+    </select>
+    
+    <button type="button", id="compute_rex_list"> Submit </button>
+</form>
+
+<p id='fdbk'></p>
+
+
+
+<script type="text/javascript">
+  var SCRIPT_ROOT = {{ request.script_root|tojson|safe }} ;
+  var COMPUTATION_URL = SCRIPT_ROOT + "/_compute_rexes";
+  function order_n_rexes() {
+    // Extracts value of n from user input, and requests
+    // that Sage find the list of rexes for the longest
+    // element in S_n
+    console.log("Sending request to Sage");
+    var n = $("#{{ form.n_value.id }}").val();
+    console.log("The value of n is " + n);
+    $.getJSON(COMPUTATION_URL, {n_value: n}, 
+      // response handler
+      function(data) {
+        // we're expecting our JSON response to have 'status' and 'result'
+        if (data.status == "success") {
+          console.log("Computation executed successfully");
+          document.getElementById('fdbk').innerHTML = 'Reponse: ' + data.result;
+        }
+        else {
+          console.log("ERROR: Sage computation failed");
+        }
+      } // end of handler function
+    ); // end of getJSON
+   }
+
+  $(document).ready(function(){ 
+    // Do the following when the page is finished loading
+    $('#compute_rex_list').click(
+        function() {
+          order_n_rexes();
+        }
+      ); } 
+    );
+</script>
+
+</div>
+</body> </html>

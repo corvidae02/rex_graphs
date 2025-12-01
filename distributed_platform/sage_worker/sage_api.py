@@ -1,4 +1,3 @@
-#!/usr/bin/env sage -python
 from sage.all import *
 
 
@@ -15,25 +14,22 @@ def home():
 @app.route('/compute', methods=['POST'])
 def compute():
     data = request.json
-    cmd = data.get('command')
+    N = int(data.get('command'))
     
-    app.logger.debug(f"Executing Sage Command: {cmd}")
+    app.logger.debug(f"Executing: Search for rexes in S_{N}")
     
-    if not cmd:
+    if not N:
         return jsonify({"error": "No command provided"}), 400
 
     try:
-        # sage_eval parses and executes the math string
-        # e.g. "factor(200)" -> "2^3 * 5^2"
-        # WARNING: In production, you must sanitize 'cmd' to prevent code injection.
-        result = str(sage_eval(cmd))
-        
+        load('rexes.sage')
+        result = str(rex_list_main(N))
         return jsonify({
             "status": "success", 
             "result": result
         })
-        
     except Exception as e:
+        app.logger.debug(f'ERROR: {e}')
         return jsonify({
             "status": "error", 
             "result": str(e)

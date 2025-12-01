@@ -8,17 +8,24 @@ This script counts the number of coset reduced expressions for the
 longest element of S_N, where the integer N is defined as a global variable.
 """
 
+# We'll need to connect to pymongo to store our reduced expressions
+import os
+from pymongo import MongoClient
+
 #Global variable definitions:
 TALLY = 0                #DO NOT CHANGE
 REXES = set()            #DO NOT CHANGE, will become list of all rexes found for w_0 in S_N
-N = 3                    #Run the script on the symmetric group S_N
+# N = 3                    #Run the script on the symmetric group S_N
 SHOW_WORK = False        #ONLY USE FOR SMALL VALUES OF N! Prints steps to terminal
-if SHOW_WORK:
-    assert (N <= 3)
+# if SHOW_WORK:
+#    assert (N <= 3)
 SHOW_TALLY = True        #Current value of TALLY to terminal when it is 0 modulo TALLY_SPACING
 TALLY_SPACING = 250
 SHOW_PATHS = False       #Prints a list of all rexes founds
 PATH_FILE =  False       #Creates a file containing REXES after program has been run
+
+
+
 
 
 def my_print(li):
@@ -26,7 +33,12 @@ def my_print(li):
         print(elt, end = " ")
 
 def my_length(elt, ref):
-    """From a reference dictionary "ref", find the length of elt"""
+    """ From a reference dictionary "ref", find the length of elt.
+
+        We'll frequently be computing the lengths of various elements
+        of S_N --- it will provide a significant performance boost to 
+        calculate the length of every element we'll need beforehand
+        """
     return ref[elt]
 
 def longest_coset_elt(G, li, ref):
@@ -58,9 +70,11 @@ def find_elt_lengths(G):
     return my_dict
 
 def num_rexes(n):
-    """Computes the number of coset reduced expressions for the longest element of S_n"""
+    """ Computes the number of coset reduced expressions for the longest element of S_n """
     S_n = SymmetricGroup(n)
     elt_lengths = find_elt_lengths(S_n)
+
+    # Defining recursive function to run inside num_rexes
     def find_rexes(available, cur_word, cur_len, parab_gens, coset_path = ('0')):
         """
         Recursively searches for rexes in S_n, increments global variable TALLY when one is found.
@@ -73,26 +87,38 @@ def num_rexes(n):
         """
         dest_subgp = PermutationGroup(tuple(parab_gens))
         if check_reduced(cur_len, cur_word, elt_lengths) == False:
+            # Word no longer reduced, return without incrementing TALLY
             if SHOW_WORK:     #DEBUG
-                print(f'{cur_word} is not reduced, restarting') 
-            return     # Word no longer reduced, return without incrementing TALLY
+                print(f'{cur_word} is not reduced, restarting')     
+            return 
         if len(parab_gens) == 1 and binomial(n, 2) == cur_len: 
-            #Only generator is identity, and maximum length acheived   
-            global TALLY     #Search for variables TALLY and REXES in global scope
+            # Only generator is identity, and maximum length acheived.
+            # Thus, we have identified a reduced expression for the
+            # longest element.
+
+            # Search for variables TALLY and REXES in global scope
+            global TALLY   
             global REXES
+
+            # Add the longest element to our list
             REXES.add(coset_path)
             TALLY += 1
             if SHOW_TALLY == True and TALLY % TALLY_SPACING == 0:     #DEBUG
                 print(f'Incrimenting tally to {TALLY}')
             return
-        for elt in available:     #Search by adding elements to parabolic subgroup
-            #if elt in parab_gens:
+        for elt in available:     # Search by adding elements to parabolic subgroup
+            # if elt in parab_gens:
             #    raise Exception("Duplicate items in parab_gens, terminating")
             #DEBUG ^
+
             if SHOW_WORK:     #DEBUG
                 print(f'Adding {elt} to subgroup')
-            cpy_avail = available.copy()     #Copying sets to avoid aliasing issues
+
+            # Copying sets to avoid aliasing issues
+            cpy_avail = available.copy()     
             cpy_gens = parab_gens.copy()
+
+            # 
             new_path = coset_path + ('+' + get_simple_reflection(elt))
             cpy_avail.remove(elt)
             cpy_gens.add(elt)
@@ -114,15 +140,35 @@ def num_rexes(n):
                 cpy_avail = available.copy()
                 cpy_avail.add(elt)
                 find_rexes(cpy_avail, cur_word, cur_len, cpy_gens, new_path)
-                #End of function find_rexes
+                # End of function find_rexes
+ 
+    # ---------------------------------------------------------
+    # Initializing avail to contain all simple reflections in S_n
     avail = set()
     for i in range(1, n):
-        avail.add(S_n(f'({i}, {i+1})'))        #Initializing avail to contain all simple reflections in S_n
-    find_rexes(avail, S_n('()'), 0, set([S_n('()')]))  #Find all rexes that can be built starting from the trivial subgroup, 
-                                                  #and the identity word
+        # interating with range(1, n) gives us simple reflections
+        # from 1 to n-1
+        avail.add(S_n(f'({i}, {i+1})'))     
+    
+    # Find all rexes that can be built starting from the trivial subgroup
+    # and the identity word 
+    find_rexes(avail, S_n('()'), 0, set([S_n('()')]))  
 
 
-def main():
+def rex_list_main(N):
+    ####################################################
+    # Connect to the Mongo client and initialize a 
+    # database called 'reduced_expressions'
+    MONGO_URI = os.environ.get('MONGO_URI')
+    print(MONGO_URI)
+    client = MongoClient(MONGO_URI) 
+    rex_db = client.reduced_expressions
+
+    # Now we can connect to the collection within this      
+    # database corresponding the relevent symmetric group.  
+    parent_group = f'S_{N}'                                 
+    rex_collection = rex_db[parent_group]                      
+    #########################################################
     num_rexes(N)
     print(f'Found {TALLY} rexes for the longest element of S_{N}!')
     if SHOW_PATHS:
@@ -133,8 +179,21 @@ def main():
     if PATH_FILE:
         f = open(f"rexes_S{N}", "x")
         f.write(str(REXES))
-
-main()
+    print('adding reduced expressions to database')
+    for rex in REXES:
+        rex_string = ""
+        # we first get a nice string representation of
+        # the reduced expression
+        for simple_reflection in rex:
+            rex_string += f'{simple_reflection} '
+        # Now we can add a document with this info
+        # to our collection of rexes in S_N
+        document = { 'coset_path': rex_string }
+        rex_collection.insert_one(document)
+    print('database push complete')
+    # Function exited correctly
+    return f'Found {TALLY} rexes for the longest element of S_{N}!'
+  
 
 
 

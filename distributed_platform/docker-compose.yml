@@ -47,11 +47,12 @@ services:
       sh -c "echo  &&
       pip install --upgrade pip && 
       pip install flask && 
+      pip install pymongo &&
       sage -python3 -u sage_api.py"
     ports: 
       - 5001:8080
-    #expose: 
-    #  - "8080"
+    environment:
+      - MONGO_URI=mongodb://mongo_db:27017/
     networks:
       - app_network
 
