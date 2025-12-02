@@ -44,7 +44,7 @@ API_URL = os.environ.get('API_URL')
 #         graph_db: TODO
 client = MongoClient(MONGO_URI)
 rex_db = client.reduced_expressions
-graph_db = client.rex_graphs
+rex_graph_db = client.reduced_expression_graphs
 
 
 @app.route('/')
@@ -71,7 +71,7 @@ def _compute_rexes():
     
     try:
         # Send command to the SageMath container
-        response = requests.post(SAGE_URL, json={"command": f'{n}'})
+        response = requests.post(SAGE_URL + '/compute', json={"command": f'{n}'})
         return jsonify(response.json())
     except Exception as e:
         app.logger.debug("Didn't receive a response from Sage")
@@ -114,5 +114,41 @@ def _delete_rexes():
         return {"error": str(e)}, 500
 
     
+@app.route('/_build_rex_graph')
+def _build_rex_graph():
+    """
+    Compute a list of all coset reduced expressions for the longest
+    element of S_n, where the value of n is taken from an input field
+    """
+    app.logger.debug("Got a JSON request")
+    n = request.args.get('n_value')
+    if not n:
+        return jsonify({"error": "No command provided"}), 400
+    app.logger.debug(f'received command: build rex graph for S_{n}')
+    try:
+        # Send command to the SageMath container
+        response = requests.post(SAGE_URL + '/build_graph', json={"command": f'{n}'})
+        return jsonify(response.json())
+    except Exception as e:
+        app.logger.debug("Didn't receive a response from Sage")
+        return jsonify({"error": str(e)}), 500
+
+@app.route('/_get_graph_data')
+def _get_graph_data(): 
+    n = request.args.get('n_value')
+    if not n:
+        return jsonify({"error": "No command provided"}), 400
+    app.logger.debug(f'received command: get rex graph for S_{n}')
+    try:
+        # Send command to the database container
+        response = rex_graph_db.full.find_one({"group": f'S_{n}_graph'})
+        if response is None:
+            app.logger.debug("No stored graph found")
+            raise Exception('No stored graph found')
+        return jsonify(response['data'])
+    except Exception as e:
+        app.logger.debug("Couldn't connect to database")
+        return jsonify({"error": str(e)}), 500 
+
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000, debug=True)

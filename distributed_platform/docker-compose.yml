@@ -9,7 +9,7 @@ services:
       - ./flask_app:/app
     environment:
       - MONGO_URI=mongodb://mongo_db:27017/
-      - SAGE_URL=http://sage_engine:8080/compute
+      - SAGE_URL=http://sage_engine:8080/
       - API_URL=http://db_service:5001/
     depends_on:
       - mongo_db
