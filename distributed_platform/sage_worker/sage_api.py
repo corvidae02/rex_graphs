@@ -14,6 +14,8 @@ def home():
 @app.route('/compute', methods=['POST'])
 def compute():
     data = request.json
+    # N is the order of the symmetric group our program
+    # will search in
     N = int(data.get('command'))
     
     app.logger.debug(f"Executing: Search for rexes in S_{N}")

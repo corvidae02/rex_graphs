@@ -1,5 +1,6 @@
 from flask import Flask, jsonify, request, render_template
 import os
+import json
 import logging
 import requests
 from pymongo import MongoClient
@@ -36,7 +37,7 @@ app.secret_key = WTF_CSRF_SECRET_KEY
 # Configuration from Docker Compose environment variables
 MONGO_URI = os.environ.get('MONGO_URI')
 SAGE_URL = os.environ.get('SAGE_URL')
-
+API_URL = os.environ.get('API_URL')
 
 # Connect to MongoDB client and initialize two databases:
 #         rex_db: database containing rexes and the group to which they belong
@@ -67,15 +68,51 @@ def _compute_rexes():
     app.logger.debug(f'received command: find rexes in S_{n}')
     if not n:
         return jsonify({"error": "No command provided"}), 400
-
+    
     try:
         # Send command to the SageMath container
         response = requests.post(SAGE_URL, json={"command": f'{n}'})
         return jsonify(response.json())
-
     except Exception as e:
         app.logger.debug("Didn't receive a response from Sage")
         return jsonify({"error": str(e)}), 500
 
+@app.route('/_list_rexes')
+def _list_rexes():
+    """Provide a JSON list of rexes stored in database"""
+    app.logger.debug("Got a JSON request")
+    n = request.args.get('n_value')
+    app.logger.debug(f'received command: list rexes in S_{n}')
+    if not n:
+        return jsonify({"error": "No command provided"}), 400
+    try:
+        response = requests.get(API_URL+f'list_rexes/{n}')
+        data = response.json()
+        group = data['Group']
+        rex_data = data['Reduced_Expressions']
+        rexes = []
+        for rex_id in rex_data:
+            # Add the rex's coset path to our
+            # list, but ignore the database item id
+            rexes.append(rex_data[rex_id])
+        return jsonify({"status": "success",
+                        "group": group,
+                        "coset_paths": rexes}), 200
+    except Exception as e:
+        return {"error": str(e)}, 500 
+
+
+@app.route('/_delete_rexes')
+def _delete_rexes():
+    n = request.args.get('n_value')
+    app.logger.debug(f'received command: delete saved rexes in S_{n}')
+    try:
+        requests.delete(API_URL+f'list_rexes/{n}')
+        return {"status" : "success",
+                "result" : f'Deleted stored rexes for S_{n}'}
+    except Exception as e:
+        return {"error": str(e)}, 500
+
+    
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000, debug=True)

@@ -1,6 +1,6 @@
 <!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
 <html> <head>
-<title>Visualizer for the Graph &Gamma<sub><i>n</i></sub> </title>
+<title>Coset Reduced Expressions<sub><i>n</i></sub> </title>
 
   <!-- 'viewport' is used by bootstrap to respond to device size -->
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -65,25 +65,35 @@
                 {{ label }}
             </option>
         {% endfor %}
-    </select>
+    </select> <br>
     
-    <button type="button", id="compute_rex_list"> Submit </button>
+    <button type="button", id="compute_rex_list"> Find rexes in <i>S<sub>n</sub></i> </button> <br> 
+    <button type="button", id="delete_rex_list"> Delete stored rexes for <i>S<sub>n</sub></i></button> <br>
+    <button type="button", id="list_rexes"> List stored rexes in <i>S<sub>n</sub></i> </button>
+
 </form>
 
 <p id='fdbk'></p>
 
+<div class="table-wrapper"> 
+    <button id="clear-btn" class="close-btn" title="Clear Table">&times;</button>
+    <div id="table-container"></div>
+</div>
 
 
 <script type="text/javascript">
   var SCRIPT_ROOT = {{ request.script_root|tojson|safe }} ;
   var COMPUTATION_URL = SCRIPT_ROOT + "/_compute_rexes";
-  function order_n_rexes() {
+  var DELETION_URL = SCRIPT_ROOT + "/_delete_rexes";
+  var DISPLAY_URL = SCRIPT_ROOT + "/_list_rexes";
+  function find_order_n_rexes() {
     // Extracts value of n from user input, and requests
     // that Sage find the list of rexes for the longest
     // element in S_n
     console.log("Sending request to Sage");
     var n = $("#{{ form.n_value.id }}").val();
     console.log("The value of n is " + n);
+    document.getElementById('fdbk').innerHTML = 'computing reduced expressions in S_' + n + '...'
     $.getJSON(COMPUTATION_URL, {n_value: n}, 
       // response handler
       function(data) {
@@ -99,14 +109,92 @@
     ); // end of getJSON
    }
 
+  function delete_order_n_rexes() {
+    var n = $("#{{ form.n_value.id }}").val();
+    console.log("Deleting rexes in S_" + n);
+    $.getJSON(DELETION_URL, {n_value: n},
+    function(data) {
+        // we're expecting our JSON response to have 'status' and 'result'
+        if (data.status == "success") {
+          console.log("Deletion executed successfully");
+          document.getElementById('fdbk').innerHTML = data.result;
+        }
+        else {
+          console.log("ERROR: Sage computation failed");
+        }
+      } // end of handler function
+    ); // end of getJSON
+  }
+
+  function list_order_n_rexes() {
+    var n = $("#{{ form.n_value.id }}").val();
+    console.log("Displaying all saved rexes in S_" + n); 
+    document.getElementById('fdbk').innerHTML = 'Fetching rexes...'
+    $.getJSON(DISPLAY_URL, {n_value: n}, 
+      // response handler
+      function(data) {
+        // we're expecting our JSON response to have 'status' and 'result'
+        if (data.status == "success") {
+          console.log("fetch executed successfully");
+
+          // Start the Table String
+          let html = '<table class="rex-table">';
+          html += '<thead><tr><th>Coset Paths</th></tr></thead>';
+          html += '<tbody>';
+          //  Generate all rows at once using map/join
+          const rows = data.coset_paths.map(function(path) {
+              return `<tr><td class="code-font">${path}</td></tr>`;
+          }).join('');
+
+          //  Close tags
+          html += rows;
+          html += '</tbody></table>';
+
+          document.getElementById('fdbk').innerHTML = ''
+
+          // Inject into DOM exactly once
+          $('#table-container').html(html); 
+    
+          // Show the wrapper and button
+          $('.table-wrapper').show();
+          $('#clear-btn').show();
+        }
+        else {
+          console.log("ERROR: failed to list rexes");
+        }
+      } // end of handler function
+    ); // end of getJSON
+  }
+
   $(document).ready(function(){ 
     // Do the following when the page is finished loading
+
+    // Hide button/table on page load
+    $('#clear-btn').hide();
+    $('.table-wrapper').hide(); 
+
     $('#compute_rex_list').click(
         function() {
-          order_n_rexes();
-        }
-      ); } 
-    );
+          find_order_n_rexes();
+        } ); 
+
+    $('#delete_rex_list').click(
+      function() {
+        delete_order_n_rexes();
+      } );
+    } ); 
+
+    $('#list_rexes').click(
+        function() {
+          list_order_n_rexes();
+        } ); 
+
+    $('#clear-btn').on('click', function() {
+    $('#table-container').empty();
+    $(this).hide();
+    $('.table-wrapper').hide(); // Clean up the border too
+});
+
 </script>
 
 </div>

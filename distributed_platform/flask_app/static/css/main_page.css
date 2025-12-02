@@ -6,5 +6,49 @@
  * add more specific styles. 
  */
 
+.rex-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+.rex-table td {
+    border: 1px solid #5d7951;
+    padding: 8px;
+}
+/* Monospace font is crucial for math/sequences alignment */
+.code-font {
+    font-family: 'Courier New', monospace; 
+}
+
+/* 1. The container acts as the anchor */
+.table-wrapper {
+    position: relative; 
+    margin-top: 20px;
+    border-radius: 4px;
+    padding: 20px 10px 10px 10px; /* Top padding makes room for the X */
+}
+
+/*Close button styles */
+.close-btn {
+    /* Positioning */
+    position: absolute;
+    top: 0px;
+    right: 0px;
+    z-index: 0; /* Ensures it sits on top of any table headers */
+
+    /* Appearance */
+    background: transparent;
+    border: none;
+    color: rgb(0, 0, 0);
+    
+    /* Typography */
+    font-size: 38px;   /* Nice and big */
+    font-weight: bold;
+    line-height: 1;    /* Tighter vertical alignment */
+    cursor: pointer;
+}
+
+.close-btn:hover {
+    color: darkred;
+}
  
 

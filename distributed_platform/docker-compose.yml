@@ -4,15 +4,29 @@ services:
     build: ./flask_app
     command: python -u app.py
     ports:
-      - "5000:5000"
+      - "5000:5000" # host:container
     volumes:
       - ./flask_app:/app
     environment:
-      - MONGO_URI=mongodb://mongo_db:27017/my_database
+      - MONGO_URI=mongodb://mongo_db:27017/
       - SAGE_URL=http://sage_engine:8080/compute
+      - API_URL=http://db_service:5001/
     depends_on:
       - mongo_db
       - sage_engine
+    networks:
+      - app_network
+
+  # RESTful API to interact with resources created by Sage
+  db_service:
+    build: ./db_service
+    command: python -u api.py
+    environment:
+      - MONGO_URI=mongodb://mongo_db:27017/
+    ports: 
+      - "5001:5001" # host:container
+    depends_on:
+      - mongo_db
     networks:
       - app_network
 
@@ -50,7 +64,7 @@ services:
       pip install pymongo &&
       sage -python3 -u sage_api.py"
     ports: 
-      - 5001:8080
+      - 5002:8080
     environment:
       - MONGO_URI=mongodb://mongo_db:27017/
     networks:

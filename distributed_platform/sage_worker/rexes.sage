@@ -160,7 +160,6 @@ def rex_list_main(N):
     # Connect to the Mongo client and initialize a 
     # database called 'reduced_expressions'
     MONGO_URI = os.environ.get('MONGO_URI')
-    print(MONGO_URI)
     client = MongoClient(MONGO_URI) 
     rex_db = client.reduced_expressions
 
@@ -189,7 +188,11 @@ def rex_list_main(N):
         # Now we can add a document with this info
         # to our collection of rexes in S_N
         document = { 'coset_path': rex_string }
-        rex_collection.insert_one(document)
+
+        # If this rex is not already recorded, create a document for it
+        if rex_collection.find_one(document) is None:
+            rex_collection.insert_one(document)
+        else: print(f"Rex already in database: {rex_string}")
     print('database push complete')
     # Function exited correctly
     return f'Found {TALLY} rexes for the longest element of S_{N}!'
