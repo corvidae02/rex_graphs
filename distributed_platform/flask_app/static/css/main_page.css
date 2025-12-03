@@ -11,7 +11,7 @@
     border-collapse: collapse;
 }
 .rex-table td {
-    border: 1px solid #5d7951;
+    border: 1px solid #264c3b;
     padding: 8px;
 }
 /* Monospace font is crucial for math/sequences alignment */
@@ -50,5 +50,41 @@
 .close-btn:hover {
     color: darkred;
 }
- 
+
+/* The Main Webpage Background */
+body {
+    background-color: #1a1a1a; /* Very dark grey */
+    color: #e0e0e0;            /* Light text for the rest of the page */
+}
+
+/* The Graph Window */
+#rex_graph {
+    background-color: #2d2d2d; /* Slightly lighter grey to distinguish the window */
+    border: 1px solid #404040; /* Dark border */
+    border-radius: 4px;
+    display: none; 
+}
+
+#zoomSlider {
+    display: none;
+}
+
+#compute_rex_list {
+    background-color: #1e1232;
+}
+
+#list_rexes {
+    background-color: #1e1232;
+}
+#build_graph {
+    background-color: #1e1232;
+}
+#delete_rex_list {
+    background-color: #4a1414;
+}
+
+select {
+    background-color: #17182f;
+}
+
 

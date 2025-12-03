@@ -16,9 +16,8 @@ for i in range(1, N):
 
 
 def elt_sign(elt):
-    """Returns the '+' for an expression like '+s3',
-    or the same with '-'
-    """
+    """ Returns the '+' for an expression like '+s3',
+    or the same with '-' """
     return elt[0]
 
 def identify_consec(rex, sign):

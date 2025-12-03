@@ -15,7 +15,7 @@ class CommandEntry(FlaskForm):
     # coerce=int converts the form data to an integer.
     # We use -1 as a placeholder value for the disabled option.
     n_value = SelectField(
-        'Select Value for n',
+        'Select Value for n:  ',
         coerce=int, 
         validators=[DataRequired()],
         choices=[
@@ -46,16 +46,21 @@ client = MongoClient(MONGO_URI)
 rex_db = client.reduced_expressions
 rex_graph_db = client.reduced_expression_graphs
 
+# Error handlers
+@app.errorhandler(404)
+def not_found(e):
+  return render_template("404.html"), 404
+
+@app.errorhandler(500)
+def internal_server_error(e):
+    return render_template("500.html"), 500
 
 @app.route('/')
-def home():
-    app.logger.debug('entering main page')
-    return "Flask is running. Connected to Mongo and SageMath containers."
-
 @app.route("/main")
 def form():
     entry = CommandEntry()
-    return render_template('main_page.html', form=entry)
+    app.logger.debug('entering main page')
+    return render_template('main_page.html', form=entry), 200
 
 @app.route('/_compute_rexes')
 def _compute_rexes():
@@ -145,7 +150,7 @@ def _get_graph_data():
         if response is None:
             app.logger.debug("No stored graph found")
             raise Exception('No stored graph found')
-        return jsonify(response['data'])
+        return jsonify(response['data'])  
     except Exception as e:
         app.logger.debug("Couldn't connect to database")
         return jsonify({"error": str(e)}), 500 

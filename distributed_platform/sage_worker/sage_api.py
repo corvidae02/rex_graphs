@@ -48,7 +48,8 @@ def build_graph():
     app.logger.debug(f"Executing: Building rex graph for S_{N}")
     
     if not N:
-        return jsonify({"error": "No command provided"}), 400
+        return jsonify({"status":"error",
+                        "result": "No command provided"}), 400
 
     try:
         load('rex_graph.sage')

@@ -63,7 +63,7 @@
     <label>{{ form.n_value.label }}</label>
     
     <!-- Disable the field with the value -1 -->
-    <select name="{{ form.n_value.name }}" id="{{ form.n_value.id }}">
+    <select name="{{ form.n_value.name }}" id="{{ form.n_value.id }}" >
         {% for value, label in form.n_value.choices %}
             <option value="{{ value }}" 
                     {% if value == -1 %}disabled{% endif %}
@@ -71,14 +71,17 @@
                 {{ label }}
             </option>
         {% endfor %}
-    </select> <br>
+    </select> <br />
+    <br />
     
-    <button type="button", id="compute_rex_list"> Find rexes in <i>S<sub>n</sub></i> </button> <br> 
-    <button type="button", id="delete_rex_list"> Delete stored rexes for <i>S<sub>n</sub></i></button> <br>
-    <button type="button", id="list_rexes"> List stored rexes in <i>S<sub>n</sub></i> </button> <br>
-    <button type="button", id="build_graph"> Build rex graph in <i>S<sub>n</sub></i> </button>
+    <button type="button", id="compute_rex_list"> Find rexes in <i>S<sub>n</sub></i> </button> &emsp; 
+    <button type="button", id="list_rexes"> List stored rexes in <i>S<sub>n</sub></i> </button> &emsp;
+    <button type="button", id="build_graph"> Build rex graph in <i>S<sub>n</sub></i> </button> &emsp; &emsp;
+    <button type="button", id="delete_rex_list"> Delete stored rexes for <i>S<sub>n</sub></i></button> 
+<br /> <br />
 
 </form>
+<br />
 
 <p id='fdbk'></p>
 
@@ -87,10 +90,16 @@
     <div id="table-container"></div>
 </div>
 
+<div class="controls" id="zoomSlider">
+    <label for="zoomSlider">Zoom Level:</label>
+    <input type="range" id="zoomSlider" min="0.1" max="20" step="0.1" value=".7">
+    <span id="zoomLabel">1.0x</span>
+</div>
 
-<div id="rex_graph" style="border: 10px solid #101714; margin-top: 10px;"></div>
 
+<div id="rex_graph" style="border: 5px solid #264c3b; margin-top: 10px;"></div>
 
+</div>
 <script type="text/javascript">
   var SCRIPT_ROOT = {{ request.script_root|tojson|safe }} ;
   var COMPUTATION_URL = SCRIPT_ROOT + "/_compute_rexes";
@@ -115,10 +124,17 @@
           document.getElementById('fdbk').innerHTML = 'Reponse: ' + data.result;
         }
         else {
+          alert('Computation failed --- This can sometimes happen when a request is sent \
+                to the computation engine before it has loaded. Please try again in a few seconds')
           console.log("ERROR: Sage computation failed");
         }
       } // end of handler function
-    ); // end of getJSON
+    )
+    .fail(function() {
+      alert('Computation failed --- This can sometimes happen when a request is sent \
+              to the computation engine before it has loaded. Please try again in a few seconds')
+      console.log("ERROR: Sage computation failed");
+    }); // end of getJSON
    }
 
   function delete_order_n_rexes() {
@@ -173,151 +189,176 @@
         }
         else {
           console.log("ERROR: failed to list rexes");
+          document.getElementById('fdbk').innerHTML = 'No rexes found in S_' + n
+          alert('No rexes found in S_' + n + ". Click 'Find rexes in S_n' to generate \
+                reduced expressions");
         }
       } // end of handler function
-    ); // end of getJSON
+    )
+    .fail(function() {
+      console.log("ERROR: failed to list rexes");
+      document.getElementById('fdbk').innerHTML = 'No rexes found in S_' + n
+      alert('No rexes found in S_' + n + ". Click 'Find rexes in S_n' to generate \
+              reduced expressions");
+    }); // end of getJSON
   }
 
   function render_graph() {
     console.log('Rendering graph')
     var n = $("#{{ form.n_value.id }}").val();
 
-    // Setup the SVG Canvas
-    const width = 2000;
-    const height = 800;
-
+    const container = document.getElementById("rex_graph");
     d3.select("#rex_graph").selectAll("*").remove();
 
-    const svg = d3.select("#rex_graph") 
-        .append("svg")
-        .attr("width", width)
-        .attr("height", height);
+    // UNHIDE ELEMENTS FIRST
+    // We must do this before calculating width, otherwise width will be 0
+    container.style.display = "block";
+    (document.getElementById('zoomSlider')).style.display = "block";
 
-    // Everything (nodes, links, labels) will live inside this 'g'
-    const container = svg.append("g");
+    // Setup dimensions for Canvas
+    const width = container.getBoundingClientRect().width;
+    const height = 1000;
 
-    // Define Arrowhead Marker (Crucial for DiGraph)
-    // This creates a definition we can reference later by ID
-    svg.append("defs").selectAll("marker")
-        .data(["end"])      // Different types of arrows if needed
-        .enter().append("marker")
-        .attr("id", "arrow")
-        .attr("viewBox", "0 -5 10 10")
-        .attr("refX", 15)   // Shift arrow back so it doesn't overlap node center
-        .attr("refY", 0)
-        .attr("markerWidth", 6)
-        .attr("markerHeight", 6)
-        .attr("orient", "auto")
-        .append("path")
-        .attr("d", "M0,-5L10,0L0,5"); // Shape of the arrow
-
-    // This captures the mouse/wheel events on the SVG
-    const zoom = d3.zoom()
-        .scaleExtent([0.0001, 4])  // Limit zoom: 0.001x to 4x original size
-        .on("zoom", (event) => {
-            container.attr("transform", event.transform);
-        });
-
-    svg.call(zoom);
-
-    const initialScale = 0.0005; 
-    const initialTransform = d3.zoomIdentity
-    .translate(width / 2, height / 2)    // Move to center of screen
-    .scale(initialScale)                 // Scale it
-    .translate(-width / 2, -height / 2); // Move back to origin relative to scale
-
-    svg.call(zoom.transform, initialTransform);
+    // create canvas element to display graphs
+    const canvas = document.createElement("canvas")
+    canvas.width = width;
+    canvas.height = height;
+    container.appendChild(canvas)
+    
+    const context = canvas.getContext("2d")
 
     // Load Data
-    d3.json("/_get_graph_data?n_value=" + String(n)).then(function(graph) {
+    d3.json("/_get_graph_data?n_value=" + String(n))
+    .then(function(graph) {
 
-        // Initialize Simulation
-        const simulation = d3.forceSimulation(graph.nodes)
-            .force("link", d3.forceLink(graph.links)
-              .id(d => String(d.id))
-              .distance(150)  
-              .strength(.65)    // <--- LOW value prevents "knots"
-            )
-            .force("charge", d3.forceManyBody().strength(-10000000)) // Repel force
-            // Assuming your node radius is 10
-            .force("collide", d3.forceCollide().radius(70).iterations(60))
-            .force("center", d3.forceCenter(width / 2, height / 2))
-            // work for longer to format the graph
-            .alphaTarget(.8) 
+      // initialize graph simulation
+      //Setup Canvas
+      const container = document.getElementById("rex_graph");
+      container.innerHTML = ''; 
+      const width = container.getBoundingClientRect().width;
+      const height = 600;
 
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      container.appendChild(canvas);
+      const context = canvas.getContext("2d");
 
-        // 5. Render Links (Lines)
-        const link = container.append("g")
-            .attr("class", "links")
-            .selectAll("line")
-            .data(graph.links)
-            .join("line")
-            .attr("stroke", "#000")
-            .attr("stroke-opacity", 8.0)
-            .attr("stroke-width", d => 60) // 
-            // .attr("marker-end", "url(#arrow)"); // Attach the arrowhead
+      const links = graph.links.map(d => Object.create(d));
+      const nodes = graph.nodes.map(d => Object.create(d));
 
-        // 6. Render Nodes (Circles)
-        const node = container.append("g")
-            .attr("class", "nodes")
-            .selectAll("circle")
-            .data(graph.nodes)
-            .join("circle")
-            .attr("g", 60)
-            .call(drag(simulation)); // Enable drag interaction
+      const simulation = d3.forceSimulation(nodes)
+          .force("charge", d3.forceManyBody().strength(-6))
+          .force("link", d3.forceLink(links).id(d => d.id).strength(1.1).distance(30))
+          .force("center", d3.forceCenter(0, 0))
+          .alphaDecay(.0005)
+          .on("tick", ticked);
 
-        // 7. Add Labels (Optional)
-        const labels = container.append("g")
-            .selectAll("text")
-            .data(graph.nodes)
-            .join("text")
-            .text(d => d.id)
-            .attr("font-size", "12px")
-            .attr("dx", 12)
-            .attr("dy", 4);
+      // --- SHARED "FIND NODE" FUNCTION ---
+      // This is the referee that decides who gets the click
+      let transform = d3.zoomIdentity.translate(width / 2, height / 2);
 
-        
-        simulation.on("tick", () => {
-            link
-                .attr("x1", d => d.source.x)
-                .attr("y1", d => d.source.y)
-                .attr("x2", d => d.target.x)
-                .attr("y2", d => d.target.y);
+      function getNodeUnderMouse(event) {
+          // Get mouse position relative to canvas
+          const [px, py] = d3.pointer(event, canvas);
 
-            node
-                .attr("cx", d => d.x)
-                .attr("cy", d => d.y);
-                
-            labels
-                .attr("x", d => d.x)
-                .attr("y", d => d.y);
-        });
-    });
+          // Inverse the Zoom Transform to find "World" coordinates
+          const wx = (px - transform.x) / transform.k;
+          const wy = (py - transform.y) / transform.k;
 
-    // Helper: Standard Drag Behavior
-    function drag(simulation) {
-        function dragstarted(event) {
-            if (!event.active) simulation.alphaTarget(0.3).restart();
-            event.subject.fx = event.subject.x;
-            event.subject.fy = event.subject.y;
-        }
+          // Search for a node within 20px (adjusted for zoom scale)
+          return simulation.find(wx, wy, 20 / transform.k);
+      }
 
-        function dragged(event) {
-            event.subject.fx = event.x;
-            event.subject.fy = event.y;
-        }
+      // --- ZOOM WITH FILTER ---
+      const zoom = d3.zoom()
+          .scaleExtent([0.5, 10])
+          // The Filter
+          .filter(function(event) {
+              // If it's a scroll wheel event, always allow it (Zooming)
+              if (event.type === 'wheel') return true;
+              
+              // If it's a click (mousedown), ONLY allow Pan if we are NOT on a node
+              const node = getNodeUnderMouse(event);
+              return !node; 
+          })
+          .on("zoom", (event) => {
+              transform = event.transform;
+              d3.select("#zoomSlider").property("value", transform.k);
+              d3.select("#zoomLabel").text(transform.k.toFixed(1) + "x");
+              ticked();
+          });
 
-        function dragended(event) {
-            if (!event.active) simulation.alphaTarget(0);
-            event.subject.fx = null;
-            event.subject.fy = null;
-        }
+      d3.select(canvas).call(zoom).call(zoom.transform, transform);
 
-        return d3.drag()
-            .on("start", dragstarted)
-            .on("drag", dragged)
-            .on("end", dragended);
-    }
+      // --- DRAG BEHAVIOR ---
+      const drag = d3.drag()
+          // Re-use the same finder function
+          .subject(getNodeUnderMouse)
+          .on("start", dragstarted)
+          .on("drag", dragged)
+          .on("end", dragended);
+
+      d3.select(canvas).call(drag);
+
+      // --- RENDER LOOP ---
+      function ticked() {
+          context.save();
+          context.clearRect(0, 0, width, height);
+          context.translate(transform.x, transform.y);
+          context.scale(transform.k, transform.k);
+
+          context.beginPath();
+          for (const d of links) {
+              context.moveTo(d.source.x, d.source.y);
+              context.lineTo(d.target.x, d.target.y);
+          }
+          // edge color
+          context.strokeStyle = "777";
+          context.stroke();
+
+          context.beginPath();
+          for (const d of nodes) {
+              const radius = 1.5
+              context.moveTo(d.x + 3, d.y);
+              context.arc(d.x, d.y, radius, 0, 2 * Math.PI );
+
+              // --- DRAW THE LABEL ---
+              context.font = "1px sans-serif";
+              context.fillStyle = "#FFF";        // White text
+              context.textAlign = "center";      // Center text horizontally on the node
+              // d.id is the default label from Sage/NetworkX data
+              // d.y + 7 places the text 4 pixels below the node center (3px radius + 4px offset)
+              context.fillText(d.id, d.x, d.y + 7);
+                    }
+          context.fillStyle = "#8B0000"; // dark red nodes
+          context.fill();
+          context.restore();
+      }
+
+      // --- DRAG HANDLERS ---
+      function dragstarted(event) {
+          if (!event.active) simulation.alphaTarget(1).restart();
+          event.subject.fx = event.subject.x;
+          event.subject.fy = event.subject.y;
+      }
+
+      function dragged(event) {
+          event.subject.fx = event.x;
+          event.subject.fy = event.y;
+      }
+
+      function dragended(event) {
+          if (!event.active) simulation.alphaTarget(0);
+          event.subject.fx = null;
+          event.subject.fy = null;
+      }
+      
+      // Slider Logic
+      d3.select("#zoomSlider").on("input", function() {
+          zoom.scaleTo(d3.select(canvas), this.value);
+      });
+  });
   }
 
   $(document).ready(function(){ 
@@ -356,9 +397,19 @@
                 }
               else {
                 console.log("ERROR: Sage computation failed");
+                alert("Couldn't build graph. The computation engine may not be loaded yet \
+or perhaps no rexes have been computed for the specified group");
+                $('#rex_graph').hide();
+                $('#zoomSlider').hide();
               }
             } // end of handler function
-          ); // end of getJSON
+          )
+      .fail(function() {
+          alert("Couldn't build graph. The computation engine may not be loaded yet \
+or perhaps no rexes have been computed for the specified group");
+        $('#rex_graph').hide();
+        $('#zoomSlider').hide();
+      }); // end of getJSON
         }
       ); 
 

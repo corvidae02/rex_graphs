@@ -158,12 +158,15 @@ def rex_graph_main(N):
     
     parent_group = f'S_{N}'                                 
     rex_collection = rex_db[parent_group]
-    stored_rexes = rex_collection.find()
 
     # Make sure we have rexes in database
-    if stored_rexes is None:
+    if rex_collection.find_one() is None:
         print(f"ERROR: couldn't find any stored rexes for {parent_group}")
-        return {f'Could not create rex graph, no stored rexes for {parent_group}'}
+        raise Exception(f'Could not create rex graph, no stored rexes for {parent_group}')
+        # return f'Could not create rex graph, no stored rexes for {parent_group}'
+        
+    stored_rexes = rex_collection.find()
+
     for rex in stored_rexes:
         coset_path = (rex['coset_path']).replace(' s ', 's')
         parts = coset_path.split()
